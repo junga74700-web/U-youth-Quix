@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>울산청년 실시간 퀴즈</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --blue:#1F6FEB; --blue-d:#0B4FB8; --mint:#19C3A6; --mint-d:#0E9C84;
+    --sky:#EAF4FF; --ink:#13233A; --muted:#5B6B82; --line:#D7E4F5;
+    --yellow:#FFB020; --coral:#FF6B6B; --white:#fff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:Pretendard,-apple-system,"Malgun Gothic",sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,#F3F9FF 0%,#E6F6FF 45%,#E3FAF4 100%);
+    min-height:100%;
+  }
+  #app{min-height:100vh;display:flex;flex-direction:column}
+  button{font-family:inherit;cursor:pointer}
+  input,textarea{font-family:inherit;font-size:16px}
+
+  /* 공통 */
+  .wrap{width:100%;max-width:1100px;margin:0 auto;padding:28px 20px}
+  .card{background:var(--white);border-radius:20px;box-shadow:0 8px 28px rgba(31,111,235,.10);padding:28px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--blue-d)}
+  .brand .dot{width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--mint))}
+  .btn{border:0;border-radius:14px;padding:14px 22px;font-size:17px;font-weight:700;transition:.15s}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(135deg,var(--blue),#3B8BFF);color:#fff;box-shadow:0 6px 16px rgba(31,111,235,.3)}
+  .btn.mint{background:linear-gradient(135deg,var(--mint),#2FD8BA);color:#fff;box-shadow:0 6px 16px rgba(25,195,166,.3)}
+  .btn.ghost{background:var(--sky);color:var(--blue-d)}
+  .btn.big{font-size:22px;padding:18px 34px}
+  .btn:not(:disabled):hover{transform:translateY(-1px)}
+  .muted{color:var(--muted)}
+  .center{text-align:center}
+  .field{width:100%;border:2px solid var(--line);border-radius:12px;padding:14px;outline:none;background:#fff}
+  .field:focus{border-color:var(--blue)}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .spacer{flex:1}
+  .badge{display:inline-block;border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px}
+  .badge.mc{background:#E3EEFF;color:var(--blue-d)}
+  .badge.short{background:#DDF7F1;color:var(--mint-d)}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;font-weight:600;z-index:99;max-width:90vw}
+  .demo-note{background:#FFF6E0;color:#7A5200;border-bottom:1px solid #FFD98A;padding:6px 12px;font-size:13px;text-align:center}
+  .demo-note + #app, .demo-note + #app .stage, .demo-note + #app .phone{min-height:calc(100vh - 32px)}
+
+  /* 홈 */
+  .hero{text-align:center;padding:40px 0 24px}
+  .hero h1{font-size:clamp(30px,5vw,48px);margin:10px 0;letter-spacing:-1px}
+  .hero h1 span{background:linear-gradient(135deg,var(--blue),var(--mint));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+  .home-grid h2{margin:0 0 8px}
+
+  /* 진행자 설정 */
+  .preview table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+  .preview th,.preview td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+  .preview th{background:var(--sky)}
+  .err{color:#C0392B;font-size:14px;margin:4px 0}
+  .ok{color:var(--mint-d);font-weight:700}
+
+  /* 진행자 진행 화면 (빔프로젝터용) */
+  .stage{flex:1;display:flex;flex-direction:column;padding:22px 34px 28px;gap:18px;min-height:100vh}
+  .topbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .pin-chip{background:#fff;border-radius:14px;padding:8px 16px;font-weight:800;font-size:20px;color:var(--blue-d);box-shadow:0 4px 14px rgba(31,111,235,.12)}
+  .pin-chip b{font-size:26px;letter-spacing:3px}
+  .count-chip{background:var(--mint);color:#fff;border-radius:14px;padding:8px 16px;font-weight:800;font-size:20px}
+  .qr-mini{background:#fff;padding:6px;border-radius:10px;line-height:0}
+  .qr-mini img,.qr-mini canvas{width:64px!important;height:64px!important}
+  .lobby{flex:1;display:grid;grid-template-columns:auto 1fr;gap:40px;align-items:center}
+  .qr-big{background:#fff;padding:22px;border-radius:24px;box-shadow:0 10px 30px rgba(31,111,235,.15);line-height:0}
+  .qr-big img,.qr-big canvas{width:min(38vh,380px)!important;height:min(38vh,380px)!important}
+  .lobby h1{font-size:clamp(30px,4vw,52px);margin:0 0 6px}
+  .big-pin{font-size:clamp(56px,8vw,110px);font-weight:900;letter-spacing:8px;color:var(--blue-d);line-height:1}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;max-height:32vh;overflow:auto}
+  .chip{background:#fff;border-radius:999px;padding:8px 16px;font-weight:700;font-size:18px;box-shadow:0 3px 10px rgba(0,0,0,.06);animation:pop .3s ease}
+  @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .qhead{display:flex;align-items:center;gap:14px;font-size:22px;font-weight:800;color:var(--muted)}
+  .qtext{font-size:clamp(30px,4.2vw,58px);font-weight:800;line-height:1.3;letter-spacing:-1px;margin:4px 0 6px}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .opt{display:flex;align-items:center;gap:16px;background:#fff;border-radius:18px;padding:20px 24px;font-size:clamp(20px,2.4vw,32px);font-weight:700;border-left:12px solid var(--c)}
+  .opt .no{width:46px;height:46px;border-radius:50%;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
+  .waiting{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:26px;color:var(--muted);font-weight:700}
+  .progress{width:min(640px,80vw);height:22px;background:#fff;border-radius:999px;overflow:hidden}
+  .progress > div{height:100%;background:linear-gradient(90deg,var(--blue),var(--mint));transition:width .4s}
+  .resp{font-size:clamp(36px,5vw,64px);font-weight:900;color:var(--blue-d)}
+  .bars{display:flex;flex-direction:column;gap:16px;flex:1;justify-content:center}
+  .bar-row{display:grid;grid-template-columns:minmax(160px,30%) 1fr auto;gap:16px;align-items:center;font-size:clamp(18px,2.2vw,28px);font-weight:700}
+  .bar-row > div:last-child{white-space:nowrap;min-width:150px}
+  .bar-row .lab{display:flex;align-items:center;gap:12px}
+  .bar-row .lab .no{width:40px;height:40px;border-radius:50%;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+  .bar-track{height:52px;background:#fff;border-radius:14px;overflow:hidden}
+  .bar-fill{height:100%;background:var(--c);border-radius:14px;width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+  .bar-row.correct .lab::after{content:"✓ 정답";background:var(--mint);color:#fff;border-radius:999px;padding:4px 12px;font-size:16px;margin-left:6px}
+  .bar-row.dim{opacity:.55}
+  .wall{columns:4 260px;column-gap:16px;flex:1;overflow:auto;padding-bottom:8px}
+  .acard{break-inside:avoid;background:#fff;border-radius:16px;padding:16px 18px;margin-bottom:16px;box-shadow:0 4px 14px rgba(31,111,235,.10);animation:pop .4s ease both;border-top:6px solid var(--c)}
+  .acard .a{font-size:clamp(18px,1.8vw,26px);font-weight:700;line-height:1.4;word-break:break-word}
+  .acard .n{margin-top:8px;color:var(--muted);font-size:15px;font-weight:600}
+  .controls{display:flex;gap:12px;justify-content:flex-end;align-items:center}
+  /* 답한 순서 패널 */
+  .qbody{flex:1;display:grid;grid-template-columns:1fr minmax(300px,380px);gap:24px;align-items:stretch;min-height:0}
+  .order{background:#fff;border-radius:20px;padding:18px 20px;box-shadow:0 6px 20px rgba(31,111,235,.10);overflow:auto;min-height:0;max-height:100%}
+  .qbody .waiting{min-height:0;gap:10px}
+  @media (min-width:821px){
+    /* 빔프로젝터 화면: 한 화면에 꼭 맞게(버튼이 밖으로 밀리지 않게) */
+    .stage{height:100vh;min-height:0;overflow:hidden}
+    .demo-note + #app .stage{height:calc(100vh - 32px)}
+    .stage .opts .opt{padding:14px 20px}
+    .stage .qtext{font-size:clamp(26px,3.4vw,50px)}
+    .end{min-height:0;overflow:auto}
+  }
+  .order h3{margin:0 0 10px;font-size:22px;color:var(--blue-d)}
+  .order ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .order li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;font-size:20px;font-weight:700;animation:pop .3s ease}
+  .order li.m1{background:#FFF4D6}.order li.m2{background:#EEF2F7}.order li.m3{background:#FBEBDD}
+  .ord{min-width:34px;height:34px;border-radius:50%;background:var(--sky);color:var(--blue-d);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:none}
+  .order li.m1 .ord,.order li.m2 .ord,.order li.m3 .ord{background:none;font-size:26px}
+  .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sec{color:var(--muted);font-size:16px;font-weight:600;white-space:nowrap}
+  .acard .n{display:flex;align-items:center;gap:8px}
+  .acard .n .ord{min-width:26px;height:26px;font-size:14px}
+  /* 시상대 */
+  .podium{display:flex;align-items:flex-end;justify-content:center;gap:18px;width:min(900px,92vw)}
+  .pod{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;animation:pop .5s ease both}
+  .pod .medal{font-size:54px}
+  .pod .pn{font-size:clamp(20px,2.4vw,32px);font-weight:900;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pod .ps{color:var(--muted);font-weight:700;font-size:17px}
+  .pod .block{width:100%;border-radius:16px 16px 0 0;color:#fff;font-size:30px;font-weight:900;display:flex;align-items:flex-start;justify-content:center;padding-top:12px}
+  .pod.p1 .block{height:170px;background:linear-gradient(180deg,var(--blue),var(--blue-d))}
+  .pod.p2 .block{height:120px;background:linear-gradient(180deg,var(--mint),var(--mint-d))}
+  .pod.p3 .block{height:90px;background:linear-gradient(180deg,#7FB2FF,#5B93E8)}
+  .pod.p2{animation-delay:.2s}.pod.p3{animation-delay:.4s}.pod.p1{animation-delay:.7s}
+  .rk-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;width:min(900px,92vw)}
+  .rk-row{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12px;padding:10px 14px;font-size:19px;font-weight:700}
+  .end{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center}
+  .end h1{font-size:clamp(36px,5vw,64px);margin:0}
+
+  /* 참여자 (휴대폰) */
+  .phone{max-width:520px;margin:0 auto;width:100%;padding:20px 16px 40px;display:flex;flex-direction:column;gap:16px;min-height:100vh}
+  .phone .qtext{font-size:24px;letter-spacing:0}
+  .pbtn{display:flex;align-items:center;gap:14px;width:100%;border:3px solid transparent;background:#fff;border-radius:16px;padding:18px;font-size:19px;font-weight:700;text-align:left;color:var(--ink);border-left:10px solid var(--c)}
+  .pbtn .no{width:36px;height:36px;border-radius:50%;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+  .pbtn.sel{border-color:var(--c);background:#F5FAFF}
+  .pbtn.sel::after{content:"✓";margin-left:auto;color:var(--c);font-size:24px}
+  .status-box{background:#fff;border-radius:18px;padding:28px 20px;text-align:center;font-size:20px;font-weight:700}
+  .status-box .emoji{font-size:48px;display:block;margin-bottom:8px}
+  .me{font-size:14px;color:var(--muted);font-weight:600}
+
+  @media (max-width:820px){
+    .lobby{grid-template-columns:1fr;justify-items:center;text-align:center}
+    .opts{grid-template-columns:1fr}
+    .stage{padding:16px}
+    .bar-row{grid-template-columns:1fr;gap:6px}
+    .qbody{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script type="module">
+/* =========================================================
+   ① Firebase 설정값: Firebase 콘솔에서 복사한 값을 붙여넣으세요.
+      비워두면 '체험 모드'로 실행됩니다.
+      (체험 모드는 이 PC의 같은 브라우저 탭끼리만 동작합니다)
+   ========================================================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyBOxv_8ZURR-qJiiH_j33iBnP0gK-d-TYY",
+  authDomain: "ulsan-youth-quiz.firebaseapp.com",
+  projectId: "ulsan-youth-quiz",
+  appId: "1:351006125561:web:40c47c4817ecb402706128"
+};
+
+const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+const COLORS = ["#1F6FEB", "#19C3A6", "#FFB020", "#FF6B6B"];
+const $app = document.getElementById("app");
+
+/* ---------- 작은 도우미 ---------- */
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "style") el.setAttribute("style", v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el; // 사용자 입력은 모두 텍스트 노드로 넣어 HTML로 해석되지 않게 함
+}
+const mount = (...nodes) => $app.replaceChildren(...nodes);
+const safe = (s) => ({
+  get(k) { try { return s().getItem(k); } catch { return null; } },
+  set(k, v) { try { s().setItem(k, v); } catch {} },
+  del(k) { try { s().removeItem(k); } catch {} },
+});
+const ls = safe(() => localStorage);
+const ss = safe(() => sessionStorage);
+function toast(msg) {
+  const t = h("div", { class: "toast" }, msg);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2800);
+}
+function errMsg(e) {
+  const c = (e && (e.code || e.message)) || String(e);
+  if (/operation-not-allowed|admin-restricted/.test(c)) return "Firebase 콘솔에서 '익명 로그인'을 사용 설정해 주세요.";
+  if (/permission-denied/.test(c)) return "권한이 없어요(이미 공개된 문제이거나 보안 규칙 확인 필요).";
+  if (/unavailable|network/.test(c)) return "인터넷 연결을 확인해 주세요.";
+  return c;
+}
+function loading(text) {
+  return h("div", { class: "waiting", style: "min-height:100vh" }, h("div", { class: "brand" }, h("span", { class: "dot" }), "울산청년 실시간 퀴즈"), text);
+}
+function makeQR(text, size) {
+  const box = h("div");
+  try { new QRCode(box, { text, width: size, height: size, colorDark: "#0B2A5B", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); }
+  catch { box.append(h("div", { class: "muted", style: "line-height:1.4" }, "QR 생성 실패")); }
+  return box;
+}
+
+/* =========================================================
+   ② 데이터 저장소 (Firebase Firestore / 체험 모드)
+   ========================================================= */
+let store;
+
+async function makeFirebaseStore() {
+  const { initializeApp } = await import(SDK + "firebase-app.js");
+  const fs = await import(SDK + "firebase-firestore.js");
+  const au = await import(SDK + "firebase-auth.js");
+  const app = initializeApp(firebaseConfig);
+  const db = fs.getFirestore(app);
+  const auth = au.getAuth(app);
+  const cred = await au.signInAnonymously(auth); // 참여자 회원가입 없이 기기별 익명 ID 발급
+  const uid = cred.user.uid;
+  const roomRef = (pin) => fs.doc(db, "rooms", pin);
+  const EST = { serverTimestamps: "estimate" }; // 서버 시각이 확정되기 전에도 추정값으로 표시
+  const toRows = (s) => s.docs.map((d) => ({ id: d.id, ...d.data(EST) }));
+  return {
+    uid, local: false,
+    now: () => fs.serverTimestamp(), // 모든 시간은 서버 시각 기준(기기 시계 차이 영향 없음)
+    async getRoom(pin) { const s = await fs.getDoc(roomRef(pin)); return s.exists() ? s.data() : null; },
+    createRoom(pin, data) { return fs.setDoc(roomRef(pin), { ...data, hostUid: uid, createdAt: fs.serverTimestamp() }); },
+    updateRoom(pin, patch) { return fs.updateDoc(roomRef(pin), patch); },
+    onRoom(pin, cb) { return fs.onSnapshot(roomRef(pin), (s) => cb(s.exists() ? s.data(EST) : null), (e) => toast(errMsg(e))); },
+    setPlayer(pin, data) { return fs.setDoc(fs.doc(db, "rooms", pin, "players", uid), data); },
+    onPlayers(pin, cb) { return fs.onSnapshot(fs.collection(db, "rooms", pin, "players"), (s) => cb(toRows(s)), (e) => toast(errMsg(e))); },
+    setAnswer(pin, q, data) { return fs.setDoc(fs.doc(db, "rooms", pin, "answers", q + "_" + uid), { ...data, q, uid, at: fs.serverTimestamp() }); },
+    onAllAnswers(pin, cb) { return fs.onSnapshot(fs.collection(db, "rooms", pin, "answers"), (s) => cb(toRows(s)), (e) => toast(errMsg(e))); },
+    async allAnswers(pin) { return toRows(await fs.getDocs(fs.collection(db, "rooms", pin, "answers"))); },
+  };
+}
+
+function makeLocalStore() {
+  // 체험 모드: 브라우저 localStorage에 저장하고, 같은 브라우저의 다른 탭에 변경을 알림
+  const uid = "u" + Math.random().toString(36).slice(2, 10);
+  const key = (pin) => "qz_room_" + pin;
+  const load = (pin) => { try { return JSON.parse(ls.get(key(pin)) || "null"); } catch { return null; } };
+  const subs = new Set();
+  const fire = (pin) => subs.forEach((s) => s.pin === pin && s.fn());
+  const save = (pin, st) => { ls.set(key(pin), JSON.stringify(st)); fire(pin); };
+  window.addEventListener("storage", (e) => { if (e.key && e.key.startsWith("qz_room_")) fire(e.key.slice(8)); });
+  const sub = (pin, fn) => { const s = { pin, fn }; subs.add(s); setTimeout(fn, 0); return () => subs.delete(s); };
+  const must = (pin) => { const st = load(pin); if (!st) throw new Error("퀴즈방이 없어요"); return st; };
+  return {
+    uid, local: true,
+    now: () => Date.now(),
+    async getRoom(pin) { const st = load(pin); return st ? st.room : null; },
+    async createRoom(pin, data) { save(pin, { room: { ...data, hostUid: uid }, players: {}, answers: {} }); },
+    async updateRoom(pin, patch) {
+      const st = must(pin);
+      for (const [k, v] of Object.entries(patch)) {
+        const [a, b] = k.split("."); // "qStart.q0" 같은 점 표기 처리
+        if (b) { st.room[a] = st.room[a] || {}; st.room[a][b] = v; } else st.room[k] = v;
+      }
+      save(pin, st);
+    },
+    onRoom(pin, cb) { return sub(pin, () => { const st = load(pin); cb(st ? st.room : null); }); },
+    async setPlayer(pin, data) { const st = must(pin); st.players[uid] = data; save(pin, st); },
+    onPlayers(pin, cb) { return sub(pin, () => { const st = load(pin); cb(st ? Object.entries(st.players).map(([id, v]) => ({ id, ...v })) : []); }); },
+    async setAnswer(pin, q, data) {
+      const st = must(pin);
+      if (st.room.status !== "question" || st.room.current !== q) throw { code: "permission-denied" };
+      st.answers[q + "_" + uid] = { ...data, q, uid, at: Date.now() }; save(pin, st);
+    },
+    onAllAnswers(pin, cb) { return sub(pin, () => { const st = load(pin); cb(st ? Object.values(st.answers) : []); }); },
+    async allAnswers(pin) { const st = load(pin); return st ? Object.values(st.answers) : []; },
+  };
+}
+
+/* =========================================================
+   ③ 문제 붙여넣기 해석
+   열 순서: 유형 | 문제 | 보기1 | 보기2 | 보기3 | 보기4 | 정답
+   - 유형: 객관식 / 주관식 / OX
+   - 정답: 번호(1~4) 또는 보기 글자. 비우면 '설문형'(정답 없음)
+   - 엑셀 복사(탭 구분) 또는 | 기호 구분 모두 가능
+   ========================================================= */
+const SAMPLE = [
+  "유형\t문제\t보기1\t보기2\t보기3\t보기4\t정답",
+  "객관식\t태화강 국가정원은 우리나라 몇 번째 국가정원일까요?\t1번째\t2번째\t3번째\t4번째\t2",
+  "OX\t울산대교는 울산 남구와 동구를 잇는 다리다\t\t\t\t\tO",
+  "주관식\t울산에 꼭 생겼으면 하는 청년 공간은?",
+  "주관식\t울산 청년에게 가장 필요한 정책 한 가지는?",
+  "객관식\t오늘 행사 만족도는?\t매우 만족\t만족\t보통\t아쉬움\t",
+].join("\n");
+
+function parseQuestions(text) {
+  const qs = [], errors = [];
+  const lines = text.split(/\r?\n/);
+  lines.forEach((line, i) => {
+    if (!line.trim()) return;
+    const cells = (line.includes("\t") ? line.split("\t") : line.split("|")).map((c) => c.trim());
+    const [type = "", qtext = ""] = cells;
+    if (i === 0 && /유형|type/i.test(type)) return; // 머리글 행 건너뜀
+    const n = i + 1;
+    let kind = null;
+    if (/주관/.test(type)) kind = "short";
+    else if (/^o\s*x$/i.test(type) || /ox/i.test(type)) kind = "ox";
+    else if (/객관/.test(type)) kind = "mc";
+    if (!kind) return errors.push(`${n}행: 유형은 '객관식', '주관식', 'OX' 중 하나로 적어 주세요.`);
+    if (!qtext) return errors.push(`${n}행: 문제 내용이 비어 있어요.`);
+    if (qtext.length > 200) return errors.push(`${n}행: 문제는 200자 이내로 적어 주세요.`);
+    if (kind === "short") return qs.push({ type: "short", text: qtext });
+
+    let options = kind === "ox" ? ["O", "X"] : cells.slice(2, 6).filter(Boolean).slice(0, 4);
+    if (options.length < 2) return errors.push(`${n}행: 객관식은 보기를 2개 이상 적어 주세요.`);
+    const ansRaw = (cells[6] || "").trim();
+    let answer = -1;
+    if (ansRaw) {
+      if (/^\d$/.test(ansRaw)) answer = Number(ansRaw) - 1;
+      else answer = options.findIndex((o) => o.toUpperCase() === ansRaw.toUpperCase());
+      if (answer < 0 || answer >= options.length) return errors.push(`${n}행: 정답 '${ansRaw}'이(가) 보기와 맞지 않아요.`);
+    }
+    qs.push({ type: "mc", text: qtext, options, answer });
+  });
+  return { qs, errors };
+}
+
+/* =========================================================
+   ④ 화면 이동
+   ?            → 첫 화면
+   ?host        → 진행자: 퀴즈 만들기
+   ?host&room=N → 진행자: 진행 화면
+   ?pin=N       → 참여자(휴대폰)
+   ========================================================= */
+const params = new URLSearchParams(location.search);
+const onlyDigits = (s) => (s || "").replace(/\D/g, "").slice(0, 6);
+const pinParam = onlyDigits(params.get("pin"));
+const roomParam = onlyDigits(params.get("room"));
+const joinUrl = (pin) => location.origin + location.pathname + "?pin=" + pin;
+
+start();
+
+async function start() {
+  mount(loading("연결 중…"));
+  try {
+    store = firebaseConfig.apiKey ? await makeFirebaseStore() : makeLocalStore();
+  } catch (e) {
+    return mount(h("div", { class: "wrap" }, h("div", { class: "card" },
+      h("h2", {}, "서버에 연결하지 못했어요"), h("p", {}, errMsg(e)),
+      h("p", { class: "muted" }, "Firebase 설정값(firebaseConfig)과 익명 로그인 사용 설정을 확인해 주세요."))));
+  }
+  if (store.local) document.body.prepend(h("div", { class: "demo-note" },
+    "체험 모드: 이 PC의 같은 브라우저 탭끼리만 연결돼요. 휴대폰으로 참여하려면 Firebase 설정값을 넣어 주세요."));
+  if (pinParam) playerView(pinParam);
+  else if (params.has("host") && roomParam) hostRoom(roomParam);
+  else if (params.has("host")) hostSetup();
+  else homeView();
+}
+
+/* ---------- 첫 화면 ---------- */
+function homeView() {
+  const pinIn = h("input", { class: "field", inputmode: "numeric", maxlength: 6, placeholder: "PIN 6자리" });
+  const go = () => { const p = onlyDigits(pinIn.value); if (p.length === 6) location.search = "?pin=" + p; else toast("PIN 6자리를 입력해 주세요"); };
+  pinIn.addEventListener("keydown", (e) => e.key === "Enter" && go());
+  mount(h("div", { class: "wrap" },
+    h("div", { class: "hero" },
+      h("div", { class: "brand", style: "justify-content:center" }, h("span", { class: "dot" }), "ULSAN YOUTH"),
+      h("h1", {}, h("span", {}, "울산청년"), " 실시간 퀴즈"),
+      h("p", { class: "muted" }, "QR로 참여하고, 모두의 답을 큰 화면에서 함께 봐요")),
+    h("div", { class: "home-grid" },
+      h("div", { class: "card" }, h("h2", {}, "🎤 진행자"), h("p", { class: "muted" }, "문제를 붙여넣고 퀴즈방을 만들어요"),
+        h("button", { class: "btn primary", onclick: () => (location.search = "?host") }, "퀴즈 만들기")),
+      h("div", { class: "card" }, h("h2", {}, "📱 참여자"), h("p", { class: "muted" }, "화면의 PIN을 입력하거나 QR을 찍어요"),
+        h("div", { class: "row" }, pinIn, h("button", { class: "btn mint", onclick: go }, "입장"))))));
+}
+
+/* ---------- 진행자: 문제 붙여넣기 ---------- */
+function hostSetup() {
+  const titleIn = h("input", { class: "field", maxlength: 60, placeholder: "퀴즈 제목 (예: 2026 울산청년 정책 퀴즈)" });
+  const ta = h("textarea", { class: "field", rows: 9, placeholder: "엑셀에서 [유형 | 문제 | 보기1 | 보기2 | 보기3 | 보기4 | 정답] 칸을 선택해 복사(Ctrl+C) 후 여기에 붙여넣기(Ctrl+V)" });
+  const preview = h("div", { class: "preview" });
+  const createBtn = h("button", { class: "btn primary big", disabled: true, onclick: create }, "퀴즈방 만들기");
+  let parsed = { qs: [], errors: [] };
+
+  function update() {
+    parsed = parseQuestions(ta.value);
+    const typeName = (q) => (q.type === "short" ? "주관식" : "객관식");
+    preview.replaceChildren(
+      parsed.qs.length ? h("p", { class: "ok" }, `✓ ${parsed.qs.length}문제를 읽었어요`) : null,
+      ...parsed.errors.map((e) => h("p", { class: "err" }, "⚠ " + e)),
+      parsed.qs.length ? h("table", {},
+        h("tr", {}, h("th", {}, "#"), h("th", {}, "유형"), h("th", {}, "문제"), h("th", {}, "보기"), h("th", {}, "정답")),
+        parsed.qs.map((q, i) => h("tr", {}, h("td", {}, i + 1), h("td", {}, typeName(q)), h("td", {}, q.text),
+          h("td", {}, q.options ? q.options.join(" / ") : "-"),
+          h("td", {}, q.type === "short" ? "-" : q.answer >= 0 ? q.options[q.answer] : "설문형")))) : null);
+    createBtn.disabled = !parsed.qs.length || parsed.errors.length > 0;
+  }
+  ta.addEventListener("input", update);
+
+  async function create() {
+    createBtn.disabled = true; createBtn.textContent = "만드는 중…";
+    try {
+      let pin = null;
+      for (let i = 0; i < 10 && !pin; i++) {
+        const p = String(Math.floor(100000 + Math.random() * 900000));
+        if (!(await store.getRoom(p))) pin = p;
+      }
+      if (!pin) throw new Error("PIN을 만들지 못했어요. 다시 눌러 주세요.");
+      await store.createRoom(pin, { title: titleIn.value.trim() || "울산청년 실시간 퀴즈", questions: parsed.qs, status: "lobby", current: -1 });
+      ls.set("qz_host_pin", pin);
+      history.replaceState(null, "", "?host&room=" + pin);
+      hostRoom(pin);
+    } catch (e) {
+      toast("퀴즈방을 만들지 못했어요: " + errMsg(e));
+      createBtn.disabled = false; createBtn.textContent = "퀴즈방 만들기";
+    }
+  }
+
+  const resumeBox = h("div");
+  const last = ls.get("qz_host_pin");
+  if (last) store.getRoom(last).then((r) => {
+    if (r && r.status !== "ended" && (store.local || r.hostUid === store.uid))
+      resumeBox.append(h("div", { class: "card", style: "margin-bottom:18px" }, h("div", { class: "row" },
+        h("div", {}, h("b", {}, "진행 중인 퀴즈가 있어요 "), h("span", { class: "muted" }, `PIN ${last} · ${r.title}`)), h("div", { class: "spacer" }),
+        h("button", { class: "btn ghost", onclick: () => (location.search = "?host&room=" + last) }, "이어서 진행"))));
+  }).catch(() => {});
+
+  mount(h("div", { class: "wrap" },
+    h("div", { class: "brand", style: "margin-bottom:18px" }, h("span", { class: "dot" }), "진행자 · 퀴즈 만들기"),
+    resumeBox,
+    h("div", { class: "card" },
+      h("h3", { style: "margin-top:0" }, "1. 퀴즈 제목"), titleIn,
+      h("div", { class: "row", style: "margin:22px 0 8px" }, h("h3", { style: "margin:0" }, "2. 문제 붙여넣기"), h("div", { class: "spacer" }),
+        h("button", { class: "btn ghost", onclick: () => { ta.value = SAMPLE; update(); } }, "샘플 문제 넣기")),
+      h("p", { class: "muted", style: "margin:0 0 10px;font-size:14px" }, "유형: 객관식·주관식·OX / 정답: 번호(1~4) 또는 O·X, 비우면 정답 없는 설문형"),
+      ta, preview,
+      h("div", { class: "row", style: "margin-top:20px;justify-content:flex-end" }, createBtn))));
+}
+
+/* ---------- 진행자: 진행 화면 (빔프로젝터) ---------- */
+async function hostRoom(pin) {
+  const first = await store.getRoom(pin).catch(() => null);
+  if (!first) return mount(h("div", { class: "wrap" }, h("div", { class: "card" }, h("h2", {}, "퀴즈방을 찾을 수 없어요"),
+    h("button", { class: "btn primary", onclick: () => (location.search = "?host") }, "새 퀴즈 만들기"))));
+  if (!store.local && first.hostUid !== store.uid) return mount(h("div", { class: "wrap" }, h("div", { class: "card" },
+    h("h2", {}, "이 퀴즈방의 진행자가 아니에요"), h("p", { class: "muted" }, "퀴즈방을 만든 PC·브라우저에서 열어 주세요."))));
+
+  const url = joinUrl(pin);
+  const qrBig = makeQR(url, 380), qrMini = makeQR(url, 128);
+  let room = first, players = [], all = [], busy = false;
+
+  store.onPlayers(pin, (p) => { players = p; render(); });
+  store.onAllAnswers(pin, (a) => { all = a; render(); });
+  store.onRoom(pin, (r) => { if (r) { room = r; render(); } });
+
+  async function setRoom(patch) {
+    if (busy) return; busy = true;
+    try { await store.updateRoom(pin, patch); } catch (e) { toast(errMsg(e)); } finally { busy = false; }
+  }
+  // 새 문제로 넘어갈 때 그 문제의 시작 시각(서버 기준)을 기록 → 답변 소요시간 계산에 사용
+  const goQuestion = (i) => setRoom({ status: "question", current: i, ["qStart.q" + i]: store.now() });
+  // 순위표를 방 정보에 함께 저장 → 참여자 휴대폰에서도 내 순위 확인
+  const goBoard = (status) => setRoom({ status, ranking: computeRanking(room, players, all) });
+
+  function topbar(showQR) {
+    return h("div", { class: "topbar" },
+      h("div", { class: "brand", style: "font-size:20px" }, h("span", { class: "dot" }), room.title),
+      h("div", { class: "spacer" }),
+      showQR ? h("div", { class: "qr-mini" }, qrMini) : null,
+      h("div", { class: "pin-chip" }, "PIN ", h("b", {}, pin)),
+      h("div", { class: "count-chip" }, `👥 ${players.length}명`));
+  }
+
+  function render() {
+    const qs = room.questions || [];
+    const q = qs[room.current];
+    if (room.status === "lobby") {
+      return mount(h("div", { class: "stage" }, topbar(false),
+        h("div", { class: "lobby" },
+          h("div", { class: "qr-big" }, qrBig),
+          h("div", {},
+            h("h1", {}, "QR을 찍고 참여하세요!"),
+            h("p", { class: "muted", style: "font-size:20px;margin:0 0 14px" }, "또는 주소창에 접속 후 PIN 입력"),
+            h("div", { class: "big-pin" }, pin),
+            h("p", { class: "muted", style: "word-break:break-all" }, url),
+            h("div", { class: "chips" }, players.slice().sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)).map((p) => h("span", { class: "chip" }, p.nick || "익명"))))),
+        h("div", { class: "controls" },
+          h("span", { class: "muted", style: "font-size:18px" }, `총 ${qs.length}문제`),
+          h("button", { class: "btn primary big", onclick: () => goQuestion(0) }, "퀴즈 시작 ▶"))));
+    }
+    if (room.status === "ended" || !q) return renderBoard(true);
+    if (room.status === "board") return renderBoard(false);
+
+    const isMC = q.type === "mc";
+    const scored = isMC && q.answer >= 0;
+    const head = h("div", { class: "qhead" }, `Q${room.current + 1} / ${qs.length}`,
+      h("span", { class: "badge " + (isMC ? "mc" : "short") }, isMC ? (scored ? "객관식" : "설문") : "주관식"));
+    const total = players.length;
+    const start = (room.qStart || {})["q" + room.current];
+    // 이번 문제 답변을 제출 시각 순으로 정렬 (답을 바꾸면 바꾼 시각 기준)
+    const answers = all.filter((a) => a.q === room.current).sort((a, b) => ts(a.at) - ts(b.at));
+
+    if (room.status === "question") {
+      const pct = total ? Math.min(100, Math.round((answers.length / total) * 100)) : 0;
+      return mount(h("div", { class: "stage" }, topbar(true), head,
+        h("div", { class: "qtext" }, q.text),
+        isMC ? h("div", { class: "opts" }, q.options.map((o, i) => h("div", { class: "opt", style: `--c:${COLORS[i]}` }, h("span", { class: "no" }, i + 1), o))) : null,
+        h("div", { class: "qbody" },
+          h("div", { class: "waiting" },
+            h("div", {}, "응답 ", h("span", { class: "resp" }, answers.length), ` / ${total}명`),
+            h("div", { class: "progress" }, h("div", { style: `width:${pct}%` })),
+            h("div", { style: "font-size:18px" }, "모두 답했으면 아래 공개 버튼을 눌러 주세요")),
+          orderPanel("⚡ 먼저 답한 순서", answers, start, null)),
+        h("div", { class: "controls" },
+          room.current > 0 ? h("button", { class: "btn ghost", onclick: () => setRoom({ status: "revealed", current: room.current - 1 }) }, "◀ 이전 문제") : null,
+          h("button", { class: "btn mint big", onclick: () => setRoom({ status: "revealed" }) }, "답변 공개 👀"))));
+    }
+
+    // revealed
+    const isLast = room.current >= qs.length - 1;
+    const anyScored = qs.some((x, i) => i <= room.current && x.type === "mc" && x.answer >= 0);
+    let body;
+    if (isMC) {
+      const counts = q.options.map((_, i) => answers.filter((a) => String(a.value) === String(i)).length);
+      const max = Math.max(1, ...counts), n = answers.length;
+      const rows = q.options.map((o, i) => {
+        const fill = h("div", { class: "bar-fill", style: `--c:${COLORS[i]}` });
+        requestAnimationFrame(() => requestAnimationFrame(() => (fill.style.width = (counts[i] / max) * 100 + "%")));
+        const cls = "bar-row" + (q.answer === i ? " correct" : scored ? " dim" : "");
+        return h("div", { class: cls, style: `--c:${COLORS[i]}` },
+          h("div", { class: "lab" }, h("span", { class: "no" }, i + 1), o),
+          h("div", { class: "bar-track" }, fill),
+          h("div", {}, `${counts[i]}명 (${n ? Math.round((counts[i] / n) * 100) : 0}%)`));
+      });
+      const bars = h("div", { class: "bars" }, rows,
+        scored ? h("div", { class: "muted", style: "font-size:22px;font-weight:700;text-align:right" }, `정답자 ${counts[q.answer]}명 / 응답 ${n}명`) : null);
+      body = scored
+        ? h("div", { class: "qbody" }, bars, orderPanel("⚡ 빨리 맞힌 순서", answers.filter((a) => Number(a.value) === q.answer), start, null))
+        : bars;
+    } else {
+      body = answers.length
+        ? h("div", { class: "wall" }, answers.map((a, i) => h("div", { class: "acard", style: `--c:${COLORS[i % 4]};animation-delay:${Math.min(i, 30) * 40}ms` },
+            h("div", { class: "a" }, a.value),
+            h("div", { class: "n" }, h("span", { class: "ord" }, i + 1), (a.nick || "익명") + " · " + secText(a, start)))))
+        : h("div", { class: "waiting" }, "아직 들어온 답변이 없어요");
+    }
+    mount(h("div", { class: "stage" }, topbar(true), head,
+      h("div", { class: "qtext", style: "font-size:clamp(24px,3vw,40px)" }, q.text),
+      body,
+      h("div", { class: "controls" },
+        h("span", { class: "muted", style: "font-size:18px" }, `응답 ${answers.length}명`),
+        h("button", { class: "btn ghost", onclick: () => setRoom({ status: "question" }) }, "다시 받기"),
+        anyScored && !isLast ? h("button", { class: "btn mint big", onclick: () => goBoard("board") }, "순위 보기 🏆") : null,
+        isLast
+          ? h("button", { class: "btn primary big", onclick: () => goBoard("ended") }, anyScored ? "최종 순위 🏆" : "퀴즈 마치기 🎉")
+          : h("button", { class: "btn primary big", onclick: () => goQuestion(room.current + 1) }, "다음 문제 ▶"))));
+  }
+
+  // 답한 순서 패널: 1·2·3등은 메달, 많으면 상위 15명 + '외 N명'
+  function orderPanel(title, list, start) {
+    const top = list.slice(0, 15);
+    return h("div", { class: "order" },
+      h("h3", {}, title),
+      top.length ? h("ol", {}, top.map((a, i) => h("li", { class: i < 3 ? "m" + (i + 1) : "" },
+        h("span", { class: "ord" }, i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1),
+        h("span", { class: "nm" }, a.nick || "익명"),
+        h("span", { class: "sec" }, secText(a, start)))))
+        : h("p", { class: "muted", style: "margin:8px 0" }, "아직 없어요"),
+      list.length > 15 ? h("p", { class: "muted", style: "margin:6px 0 0" }, `외 ${list.length - 15}명`) : null);
+  }
+
+  // 순위표 화면 (중간 순위 / 최종 순위 공용)
+  function renderBoard(final) {
+    const qs = room.questions || [];
+    const rk = computeRanking(room, players, all);
+    const anyScored = qs.some((x) => x.type === "mc" && x.answer >= 0);
+    const podium = rk.slice(0, 3);
+    const order = [1, 0, 2].filter((i) => podium[i]); // 2등-1등-3등 배치
+    const stand = order.map((i) => h("div", { class: "pod p" + (i + 1) },
+      h("div", { class: "medal" }, ["🥇", "🥈", "🥉"][i]),
+      h("div", { class: "pn" }, podium[i].nick),
+      h("div", { class: "ps" }, `정답 ${podium[i].correct}개 · ${podium[i].time}초`),
+      h("div", { class: "block" }, podium[i].rank + "위")));
+    const rest = rk.slice(3, 10).map((r) => h("div", { class: "rk-row" },
+      h("span", { class: "ord" }, r.rank), h("span", { class: "nm" }, r.nick), h("span", { class: "sec" }, `정답 ${r.correct}개 · ${r.time}초`)));
+
+    mount(h("div", { class: "stage" }, topbar(false),
+      h("div", { class: "end", style: "gap:14px" },
+        h("h1", {}, final ? "🏆 최종 순위" : `🏆 현재 순위 (Q${room.current + 1}까지)`),
+        anyScored && rk.length
+          ? [h("div", { class: "podium" }, stand), rest.length ? h("div", { class: "rk-list" }, rest) : null,
+             h("p", { class: "muted", style: "margin:0" }, "정답 수가 많은 순 → 같으면 맞힌 문제의 소요시간 합이 짧은 순")]
+          : h("p", { class: "muted", style: "font-size:22px" }, "정답이 있는 객관식 문제가 없어 순위가 없어요"),
+        final ? h("p", { class: "muted", style: "font-size:20px;margin:0" }, `${players.length}명이 함께했어요. 참여해 주셔서 감사합니다!`) : null),
+      h("div", { class: "controls" },
+        final
+          ? [h("button", { class: "btn mint", onclick: () => downloadCSV(pin, room, "answers") }, "답변 내려받기 (CSV)"),
+             h("button", { class: "btn mint", onclick: () => downloadCSV(pin, room, "ranking", rk) }, "순위 내려받기 (CSV)"),
+             h("button", { class: "btn ghost", onclick: () => { ls.del("qz_host_pin"); location.search = "?host"; } }, "새 퀴즈 만들기")]
+          : h("button", { class: "btn primary big", onclick: () => goQuestion(room.current + 1) }, "다음 문제 ▶"))));
+  }
+}
+
+function ts(v) {
+  if (!v) return 0;
+  if (typeof v === "number") return v;
+  if (typeof v.toMillis === "function") return v.toMillis();
+  return 0;
+}
+// 문제 시작부터 답 제출까지 걸린 시간(초, 소수 첫째 자리)
+function elapsed(a, start) {
+  const s = ts(start), t = ts(a.at);
+  return s && t ? Math.max(0, Math.round((t - s) / 100) / 10) : 0;
+}
+const secText = (a, start) => (ts(start) ? elapsed(a, start).toFixed(1) + "초" : "");
+
+/* 순위 계산: 정답이 있는 객관식만 채점
+   ① 맞힌 개수 많은 순 → ② 맞힌 문제들의 소요시간 합이 짧은 순 */
+function computeRanking(room, players, all) {
+  const qs = room.questions || [], qStart = room.qStart || {};
+  const lastQ = room.status === "ended" ? qs.length - 1 : room.current;
+  const map = new Map();
+  players.forEach((p) => map.set(p.id, { uid: p.id, nick: p.nick || "익명", correct: 0, time: 0 }));
+  all.forEach((a) => {
+    const q = qs[a.q];
+    if (!q || q.type !== "mc" || q.answer < 0 || a.q > lastQ) return;
+    if (!map.has(a.uid)) map.set(a.uid, { uid: a.uid, nick: a.nick || "익명", correct: 0, time: 0 });
+    const r = map.get(a.uid);
+    if (Number(a.value) === q.answer) { r.correct++; r.time += elapsed(a, qStart["q" + a.q]); }
+  });
+  const list = [...map.values()].map((r) => ({ ...r, time: Math.round(r.time * 10) / 10 }));
+  list.sort((x, y) => y.correct - x.correct || x.time - y.time || x.nick.localeCompare(y.nick, "ko"));
+  list.forEach((r, i) => {
+    const p = list[i - 1];
+    r.rank = p && p.correct === r.correct && p.time === r.time ? p.rank : i + 1; // 완전 동점은 공동 순위
+  });
+  return list;
+}
+
+async function downloadCSV(pin, room, kind, rk) {
+  try {
+    const esc = (s) => {
+      let t = String(s ?? "");
+      if (/^[=+\-@]/.test(t)) t = "'" + t; // 엑셀 수식 실행 방지
+      return '"' + t.replace(/"/g, '""') + '"';
+    };
+    const qs = room.questions || [], qStart = room.qStart || {};
+    let rows;
+    if (kind === "ranking") {
+      rows = [["순위", "닉네임", "정답수", "소요시간합(초)"], ...rk.map((r) => [r.rank, r.nick, r.correct, r.time])];
+    } else {
+      const all = await store.allAnswers(pin);
+      rows = [["문제번호", "유형", "문제", "답변순서", "닉네임", "답변", "정답여부", "소요시간(초)", "제출시각"]];
+      const order = {};
+      all.sort((a, b) => a.q - b.q || ts(a.at) - ts(b.at)).forEach((a) => {
+        const q = qs[a.q] || {};
+        const isMC = q.type === "mc";
+        order[a.q] = (order[a.q] || 0) + 1;
+        const ans = isMC ? (q.options || [])[Number(a.value)] ?? a.value : a.value;
+        const ok = isMC && q.answer >= 0 ? (Number(a.value) === q.answer ? "O" : "X") : "";
+        const t = ts(a.at) ? new Date(ts(a.at)).toLocaleString("ko-KR") : "";
+        rows.push([a.q + 1, isMC ? "객관식" : "주관식", q.text, order[a.q], a.nick, ans, ok, elapsed(a, qStart["q" + a.q]) || "", t]);
+      });
+    }
+    const csv = "﻿" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const a = h("a", { href: URL.createObjectURL(blob), download: `퀴즈${kind === "ranking" ? "순위" : "답변"}_${pin}.csv` });
+    document.body.append(a); a.click(); a.remove();
+  } catch (e) { toast("내려받기 실패: " + errMsg(e)); }
+}
+
+/* ---------- 참여자 (휴대폰) ---------- */
+async function playerView(pin) {
+  const room0 = await store.getRoom(pin).catch(() => null);
+  if (!room0) return mount(h("div", { class: "phone" },
+    h("div", { class: "status-box" }, h("span", { class: "emoji" }, "🔍"), "PIN을 다시 확인해 주세요",
+      h("p", { class: "muted", style: "font-size:15px" }, `입력한 PIN: ${pin}`)),
+    h("button", { class: "btn primary", onclick: () => (location.search = "") }, "처음으로")));
+
+  const nickKey = "qz_nick_" + pin, ansKey = "qz_ans_" + pin;
+  let nick = ss.get(nickKey);
+  let mine = {}; try { mine = JSON.parse(ss.get(ansKey) || "{}"); } catch {}
+  const saveMine = () => ss.set(ansKey, JSON.stringify(mine));
+
+  if (!nick) return nickForm();
+  enter();
+
+  function nickForm() {
+    const inp = h("input", { class: "field", maxlength: 12, placeholder: "닉네임 (최대 12자)", style: "font-size:20px" });
+    const btn = h("button", { class: "btn primary big", onclick: go }, "입장하기");
+    inp.addEventListener("keydown", (e) => e.key === "Enter" && go());
+    async function go() {
+      const v = inp.value.trim();
+      if (!v) return toast("닉네임을 입력해 주세요");
+      btn.disabled = true;
+      try { await store.setPlayer(pin, { nick: v, joinedAt: Date.now() }); nick = v; ss.set(nickKey, v); enter(); }
+      catch (e) { toast(errMsg(e)); btn.disabled = false; }
+    }
+    mount(h("div", { class: "phone" },
+      h("div", { class: "brand" }, h("span", { class: "dot" }), "울산청년 실시간 퀴즈"),
+      h("div", { class: "card" }, h("h2", { style: "margin-top:0" }, room0.title), h("p", { class: "muted" }, "화면에 보일 닉네임을 정해 주세요"), inp),
+      btn));
+    setTimeout(() => inp.focus(), 50);
+  }
+
+  function enter() {
+    store.setPlayer(pin, { nick, joinedAt: Date.now() }).catch(() => {});
+    let lastKey = "";
+    store.onRoom(pin, (r) => {
+      const key = r ? r.status + ":" + r.current : "none";
+      if (key === lastKey) return; // 상태가 바뀔 때만 다시 그림 (입력 중인 글이 지워지지 않게)
+      lastKey = key; render(r);
+    });
+  }
+
+  function shell(...kids) {
+    return h("div", { class: "phone" },
+      h("div", { class: "row" }, h("div", { class: "brand" }, h("span", { class: "dot" }), "울산청년 퀴즈"), h("div", { class: "spacer" }), h("span", { class: "me" }, "👤 " + nick)),
+      ...kids);
+  }
+  function statusBox(emoji, text, sub) { return h("div", { class: "status-box" }, h("span", { class: "emoji" }, emoji), text, sub ? h("p", { class: "muted", style: "font-size:15px;margin-bottom:0" }, sub) : null); }
+
+  function render(r) {
+    if (!r) return mount(shell(statusBox("🚪", "퀴즈방이 닫혔어요")));
+    if (r.status === "lobby") return mount(shell(statusBox("⏳", "곧 퀴즈가 시작돼요!", "큰 화면을 봐 주세요")));
+    if (r.status === "board" || r.status === "ended") {
+      const fin = r.status === "ended";
+      const rk = r.ranking || [];
+      const me = rk.find((x) => x.uid === store.uid);
+      const medal = me && me.rank <= 3 ? ["🥇", "🥈", "🥉"][me.rank - 1] : fin ? "🎉" : "🏆";
+      const box = me
+        ? statusBox(medal, `${fin ? "최종" : "현재"} ${me.rank}위 / ${rk.length}명`, `정답 ${me.correct}개 · 소요시간 합 ${me.time}초`)
+        : statusBox(fin ? "🎉" : "🏆", fin ? "퀴즈가 끝났어요!" : "큰 화면에서 순위를 확인하세요!");
+      return mount(shell(box, fin ? h("p", { class: "center muted" }, "참여해 주셔서 감사합니다!") : h("p", { class: "center muted" }, "곧 다음 문제가 나와요")));
+    }
+    const qi = r.current, q = (r.questions || [])[qi];
+    if (!q) return mount(shell(statusBox("⏳", "잠시만 기다려 주세요")));
+    const head = h("div", { class: "qhead", style: "font-size:16px" }, `Q${qi + 1} / ${r.questions.length}`,
+      h("span", { class: "badge " + (q.type === "mc" ? "mc" : "short") }, q.type === "mc" ? "객관식" : "주관식"));
+    const qtext = h("div", { class: "qtext" }, q.text);
+
+    if (r.status === "revealed") {
+      if (q.type === "mc" && q.answer >= 0) {
+        const my = mine[qi];
+        const right = my != null && Number(my) === q.answer;
+        return mount(shell(head, qtext, statusBox(my == null ? "🙈" : right ? "🎉" : "😢",
+          my == null ? "이번 문제는 답하지 않았어요" : right ? "정답이에요!" : "아쉬워요!",
+          `정답: ${q.answer + 1}번 ${q.options[q.answer]}`)));
+      }
+      return mount(shell(head, qtext, statusBox("👀", "큰 화면에서 모두의 답을 확인하세요!")));
+    }
+
+    // 문제 진행 중
+    const submit = async (value, btns) => {
+      btns.forEach((b) => (b.disabled = true));
+      try {
+        await store.setAnswer(pin, qi, { value: String(value), nick });
+        mine[qi] = String(value); saveMine(); return true;
+      } catch (e) { toast(errMsg(e)); return false; }
+      finally { btns.forEach((b) => (b.disabled = false)); }
+    };
+
+    if (q.type === "mc") {
+      const note = h("p", { class: "muted center", style: "margin:0" }, mine[qi] != null ? "✓ 제출 완료! 다른 보기를 누르면 바뀌어요" : "보기를 눌러 답을 제출하세요");
+      const btns = q.options.map((o, i) => h("button", { class: "pbtn" + (mine[qi] === String(i) ? " sel" : ""), style: `--c:${COLORS[i]}`,
+        onclick: async () => {
+          if (await submit(i, btns)) { btns.forEach((b, j) => b.classList.toggle("sel", j === i)); note.textContent = "✓ 제출 완료! 다른 보기를 누르면 바뀌어요"; }
+        } }, h("span", { class: "no" }, i + 1), o));
+      return mount(shell(head, qtext, ...btns, note));
+    }
+
+    const ta = h("textarea", { class: "field", rows: 4, maxlength: 100, placeholder: "답을 입력하세요 (최대 100자)", style: "font-size:18px" });
+    if (mine[qi] != null) ta.value = mine[qi];
+    const note = h("p", { class: "muted center", style: "margin:0" }, mine[qi] != null ? "✓ 제출 완료! 수정 후 다시 제출할 수 있어요" : "");
+    const btn = h("button", { class: "btn primary big" }, mine[qi] != null ? "다시 제출" : "제출하기");
+    btn.addEventListener("click", async () => {
+      const v = ta.value.trim();
+      if (!v) return toast("답을 입력해 주세요");
+      if (await submit(v, [btn])) { note.textContent = "✓ 제출 완료! 공개를 기다려 주세요"; btn.textContent = "다시 제출"; }
+    });
+    mount(shell(head, qtext, ta, btn, note));
+  }
+}
+</script>
+</body>
+</html>
