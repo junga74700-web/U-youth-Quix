@@ -46,6 +46,7 @@
   .badge.mc{background:#E3EEFF;color:var(--blue-d)}
   .badge.short{background:#DDF7F1;color:var(--mint-d)}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;font-weight:600;z-index:99;max-width:90vw}
+  .warn{background:#FFE9E9;color:#A61B1B;border:2px solid #FF9C9C;border-radius:14px;padding:12px 16px;font-weight:700;font-size:17px;margin-bottom:14px;line-height:1.5}
   .demo-note{background:#FFF6E0;color:#7A5200;border-bottom:1px solid #FFD98A;padding:6px 12px;font-size:13px;text-align:center}
   .demo-note + #app, .demo-note + #app .stage, .demo-note + #app .phone{min-height:calc(100vh - 32px)}
 
@@ -175,6 +176,10 @@ const firebaseConfig = {
   projectId: "ulsan-youth-quiz",
   appId: "1:351006125561:web:40c47c4817ecb402706128"
 };
+
+/* ② 사이트 주소: GitHub Pages 주소를 적어 주세요 (QR 코드에 들어갈 주소)
+      예: "https://아이디.github.io/저장소명/" */
+const SITE_URL = "https://github.com/junga74700-web/U-youth-Quix";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 const COLORS = ["#1F6FEB", "#19C3A6", "#FFB020", "#FF6B6B"];
@@ -354,7 +359,13 @@ const params = new URLSearchParams(location.search);
 const onlyDigits = (s) => (s || "").replace(/\D/g, "").slice(0, 6);
 const pinParam = onlyDigits(params.get("pin"));
 const roomParam = onlyDigits(params.get("room"));
-const joinUrl = (pin) => location.origin + location.pathname + "?pin=" + pin;
+// QR에 넣을 참여 주소: SITE_URL을 적어두면 PC에서 어떻게 열든 항상 그 주소로 QR을 만듦
+const isLocalOpen = location.protocol === "file:" || /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname);
+const baseUrl = () => {
+  if (SITE_URL) return SITE_URL.replace(/[?#].*$/, "").replace(/\/?$/, "/").replace(/index\.html\/$/, "");
+  return location.origin + location.pathname;
+};
+const joinUrl = (pin) => baseUrl() + "?pin=" + pin;
 
 start();
 
@@ -497,6 +508,9 @@ async function hostRoom(pin) {
         h("div", { class: "lobby" },
           h("div", { class: "qr-big" }, qrBig),
           h("div", {},
+            isLocalOpen && !SITE_URL ? h("div", { class: "warn" },
+              "⚠ 지금 PC 파일(또는 내부 주소)로 열려 있어 휴대폰이 QR로 접속할 수 없어요. ",
+              "GitHub 주소(https://아이디.github.io/저장소명/?host)로 열거나, index.html의 SITE_URL에 GitHub 주소를 적어 주세요.") : null,
             h("h1", {}, "QR을 찍고 참여하세요!"),
             h("p", { class: "muted", style: "font-size:20px;margin:0 0 14px" }, "또는 주소창에 접속 후 PIN 입력"),
             h("div", { class: "big-pin" }, pin),
